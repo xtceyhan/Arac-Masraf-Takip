@@ -35,6 +35,18 @@ jobs:
       - name: Make gradlew executable
         run: chmod +x android/gradlew
 
+      # build.gradle'da sabit bir debug signingConfig YOK, bu yüzden Gradle her runner'da
+      # ~/.android/debug.keystore bulamayınca rastgele yeni bir tane üretiyordu. Sonuç: her
+      # CI build'i farklı sertifikayla imzalanıyor, telefonda önceki sürümün üstüne kurulamıyor
+      # ("App not installed" / uninstall gerekiyor). Bu adım aynı keystore dosyasını runner'lar
+      # arası cache'leyip geri yükleyerek imzayı sabitliyor — ilk çalıştırmadan sonraki tüm
+      # build'ler aynı sertifikayla imzalanır ve üstüne güncelleme yapılabilir.
+      - name: Sabit debug keystore'u önbellekten geri yükle
+        uses: actions/cache@v4
+        with:
+          path: ~/.android/debug.keystore
+          key: android-debug-keystore-v1
+
       - name: Build debug APK
         working-directory: bakim-takip-mobile/android
         run: ./gradlew assembleDebug --no-daemon
