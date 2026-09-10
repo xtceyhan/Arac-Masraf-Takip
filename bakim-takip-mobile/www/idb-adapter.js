@@ -98,7 +98,8 @@ window.api = {
   maintenance: {
     async list(vehicleId) {
       const logs = await getAll('logs');
-      return logs.filter(l => l.vehicle_id === vehicleId).sort((a, b) => b.km - a.km);
+      // Tarihe göre sırala (en yeni üstte); aynı tarihte birden fazla kayıt varsa km ile ayrıştır.
+      return logs.filter(l => l.vehicle_id === vehicleId).sort((a, b) => (b.date || '').localeCompare(a.date || '') || b.km - a.km);
     },
     async create(vehicleId, body) {
       const { km, date, parts, notes = '', total_cost = 0 } = body;

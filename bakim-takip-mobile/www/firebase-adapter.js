@@ -190,7 +190,10 @@ window.api={
         }));
         return {id:d.id,km:data.km,date:data.date,notes:data.notes||'',total_cost:data.amount||0,parts:resolved.filter(Boolean)};
       }));
-      return logs.sort((a,b)=>b.km-a.km);
+      // Tarihe göre sırala (en yeni üstte); aynı tarihte birden fazla kayıt varsa km ile
+      // ayrıştır. Eskiden km'ye göre sıralanıyordu — geçmişe dönük düşük km'li bir kayıt
+      // girildiğinde liste "kaydedilme sırası" gibi karışık görünüyordu.
+      return logs.sort((a,b)=>(b.date||'').localeCompare(a.date||'')||b.km-a.km);
     },
     async create(vehicleId,body){
       const owner=uid();
