@@ -91,19 +91,28 @@ async function deleteAllDocs(colRef){
 }
 
 // Seçili parçalar için parts dokümanlarını batch içine yazar: her parça için yeni bir
-// doküman açar, aynı partTypeId için önceden aktif olan dokümanı isActive:false yapıp
-// replacedByPartId ile yeni dokümana bağlar. create ve updateLog tarafından ortak kullanılır.
+// doküman açar, aynı partTypeId için önceden aktif olan dokümandan DAHA YÜKSEK km'deyse
+// onu isActive:false yapıp replacedByPartId ile yeni dokümana bağlar. create ve updateLog
+// tarafından ortak kullanılır.
 // NOT: updateLog'da da her zaman yeni parça dokümanları açılır (mevcut aktif olanı "replace"
 // eder) — bir bakım kaydı hiç değiştirilmeden yeniden kaydedilse bile. Aynı bakım kaydından
 // çıkarılan (uncheck edilen) bir parça, mevcut aktif dokümanı otomatik pasifleştirilmez;
 // bu ince ayrım kapsam dışı bırakıldı.
+//
+// NOT: eskiden km'ye bakılmaksızın HER yeni kayıt aktif kabul edilip öncekini pasifleştiriyordu.
+// Bu yüzden geçmişe dönük (daha düşük km'de) bir bakım sonradan girildiğinde, "bir sonraki
+// bakım" hesaplaması yanlışlıkla o eski km'yi referans alıyor, kalan ömrü olduğundan az
+// gösteriyor, hatta zaten yapılmış bir bakımı "yapılmalı" diye işaretleyebiliyordu. Artık
+// yeni kayıt sadece mevcut aktif kayıttan yüksek km'deyse (veya hiç aktif kayıt yoksa) aktif
+// referansı devralıyor; daha düşük km'li kayıtlar sadece geçmiş (isActive:false) olarak eklenir.
 async function writePartChanges(batch,vehicleId,ownerId,km,date,parts,expenseId,activeByType){
   const partChangeIds=[];
   for(const p of parts){
     const newPartRef=doc(collection(db,'vehicles',vehicleId,'parts'));
     const catalog=PARTS.find(x=>x.key===p.key);
     const prevActive=activeByType[p.key];
-    if(prevActive){
+    const becomesActive=!prevActive||km>=prevActive.data().installedAtKm;
+    if(becomesActive&&prevActive){
       batch.update(prevActive.ref,{isActive:false,replacedByPartId:newPartRef.id,updated_at:new Date().toISOString()});
     }
     batch.set(newPartRef,{
@@ -114,7 +123,7 @@ async function writePartChanges(batch,vehicleId,ownerId,km,date,parts,expenseId,
       expectedLifeKm:catalog?catalog.km:null,
       partCost:p.cost||0,
       relatedExpenseId:expenseId,
-      isActive:true,replacedByPartId:null,
+      isActive:becomesActive,replacedByPartId:null,
       created_at:new Date().toISOString(),
     });
     partChangeIds.push(newPartRef.id);
