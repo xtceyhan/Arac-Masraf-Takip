@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
 
     <application
         android:allowBackup="false"
@@ -9,12 +10,16 @@
         android:supportsRtl="true"
         android:theme="@style/AppTheme">
 
+        <!-- taskAffinity="": StrandHogg / task hijacking önlemi (MobSF HIGH bulgusu).
+             singleTask Capacitor için gerekli; boş affinity ile başka bir uygulama bu
+             activity'nin task'ına kendi ekranını sokamaz. -->
         <activity
             android:configChanges="orientation|keyboardHidden|keyboard|screenSize|locale|smallestScreenSize|screenLayout|uiMode|navigation|density"
             android:name=".MainActivity"
             android:label="@string/title_activity_main"
             android:theme="@style/AppTheme.NoActionBarLaunch"
             android:launchMode="singleTask"
+            android:taskAffinity=""
             android:exported="true">
 
             <intent-filter>
@@ -23,6 +28,13 @@
             </intent-filter>
 
         </activity>
+
+        <!-- Güvenlik (MobSF taraması, 11 Eyl 2026): androidx.profileinstaller kütüphanesinin
+             manifest birleştirmeyle eklediği exported receiver. Uygulama baseline profile
+             kullanmıyor; dışa açık bileşen sayısını sıfıra indirmek için kaldırıldı. -->
+        <receiver
+            android:name="androidx.profileinstaller.ProfileInstallReceiver"
+            tools:node="remove" />
     </application>
 
     <!-- Permissions -->

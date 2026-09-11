@@ -1,4 +1,4 @@
-name: Bakım Takip - Android APK
+name: Benim Taşıtım - Android APK (release)
 
 on:
   push:
@@ -35,25 +35,38 @@ jobs:
       - name: Make gradlew executable
         run: chmod +x android/gradlew
 
-      # build.gradle'da sabit bir debug signingConfig YOK, bu yüzden Gradle her runner'da
-      # ~/.android/debug.keystore bulamayınca rastgele yeni bir tane üretiyordu. Sonuç: her
-      # CI build'i farklı sertifikayla imzalanıyor, telefonda önceki sürümün üstüne kurulamıyor
-      # ("App not installed" / uninstall gerekiyor). Bu adım aynı keystore dosyasını runner'lar
-      # arası cache'leyip geri yükleyerek imzayı sabitliyor — ilk çalıştırmadan sonraki tüm
-      # build'ler aynı sertifikayla imzalanır ve üstüne güncelleme yapılabilir.
-      - name: Sabit debug keystore'u önbellekten geri yükle
-        uses: actions/cache@v4
-        with:
-          path: ~/.android/debug.keystore
-          key: android-debug-keystore-v1
+      # Release imzası (MobSF taraması 11 Eyl 2026 — HIGH: debug sertifikası + debuggable=true).
+      # Keystore repoda değil; GitHub Secrets'tan base64 olarak gelir, runner'da geçici dosyaya
+      # açılır ve build.gradle'daki signingConfigs.release bu ortam değişkenlerini okur.
+      # Secrets: ANDROID_KEYSTORE_BASE64, ANDROID_KEYSTORE_PASSWORD, ANDROID_KEY_ALIAS, ANDROID_KEY_PASSWORD
+      - name: Release keystore'u secrets'tan çöz
+        run: |
+          test -n "${{ secrets.ANDROID_KEYSTORE_BASE64 }}" || { echo "ANDROID_KEYSTORE_BASE64 secret tanımlı değil"; exit 1; }
+          echo "${{ secrets.ANDROID_KEYSTORE_BASE64 }}" | base64 -d > "$RUNNER_TEMP/release.jks"
+          echo "ANDROID_KEYSTORE_FILE=$RUNNER_TEMP/release.jks" >> "$GITHUB_ENV"
 
-      - name: Build debug APK
+      - name: Build release APK (imzalı, debuggable=false)
         working-directory: bakim-takip-mobile/android
-        run: ./gradlew assembleDebug --no-daemon
+        env:
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: ./gradlew assembleRelease --no-daemon
+
+      - name: İmzayı doğrula
+        working-directory: bakim-takip-mobile/android
+        run: |
+          APK=app/build/outputs/apk/release/app-release.apk
+          test -f "$APK" || { echo "İmzalı release APK üretilmedi"; ls -R app/build/outputs/apk; exit 1; }
+          "$ANDROID_HOME"/build-tools/*/apksigner verify --print-certs "$APK" | head -5
+
+      - name: Keystore'u temizle
+        if: always()
+        run: rm -f "$RUNNER_TEMP/release.jks"
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: bakim-takip-debug-apk
-          path: bakim-takip-mobile/android/app/build/outputs/apk/debug/app-debug.apk
+          name: benim-tasitim-release-apk
+          path: bakim-takip-mobile/android/app/build/outputs/apk/release/app-release.apk
           retention-days: 30
