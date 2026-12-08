@@ -791,7 +791,7 @@ async function renderVehicles(el){
     ${carArt('vci-art')}
     <div class="vci-top">
       <div class="vci-badge">${initial(v.brand)}</div>
-      <div class="vci-info"><h3>${esc(v.brand)} ${esc(v.model)}</h3><p>${esc(v.year||'')} ${esc(v.engine||'')}</p></div>
+      <div class="vci-info"><h3>${esc(v.brand)} ${esc(v.model)}</h3><p>${esc(v.year||'')} ${esc(v.engine||'')}</p>${v.vin?`<p class="vci-vin">${esc(v.vin)}</p>`:''}</div>
       ${v.id===state.selId?'<span class="badge bg">Seçili</span>':''}
     </div>
     <div class="vci-km">${fmtNum(v.current_km)}<small>km</small></div>
@@ -805,6 +805,8 @@ async function renderVehicles(el){
       <div class="frow"><div class="fg"><label>Marka *</label><input id="v-brand" placeholder="Volvo"></div><div class="fg"><label>Model *</label><input id="v-model" placeholder="S60"></div></div>
       <div class="frow"><div class="fg"><label>Yıl</label><input id="v-year" type="number" placeholder="2011"></div><div class="fg"><label>Motor</label><input id="v-engine" placeholder="1.6 T4"></div></div>
       <div class="frow"><div class="fg"><label>Alındığı KM</label><input id="v-pkm" type="number" placeholder="0"></div><div class="fg"><label>Güncel KM</label><input id="v-ckm" type="number" placeholder="0"></div></div>
+      <div class="frow"><div class="fg"><label>Şasi No (VIN)</label><input id="v-vin" maxlength="17" autocapitalize="characters" autocomplete="off" spellcheck="false" placeholder="YV1FS485BB2033780" oninput="this.value=this.value.toUpperCase().replace(/[^A-Z0-9]/g,'')"></div></div>
+      <div class="vin-hint">Şasi no girilirse OBD Studio araca bağlandığında km'yi kendiliğinden günceller.</div>
       <div id="v-err" class="err-msg hidden"></div>
       <div class="facts"><button class="btn-s" onclick="hideVehicleForm()">İptal</button><button class="btn" onclick="saveVehicleForm()">Kaydet</button></div>
     </div>
@@ -814,7 +816,7 @@ async function renderVehicles(el){
 function showAddVehicle(){
   editingVehicleId=null;
   document.getElementById('v-form-title').textContent='Yeni Araç';
-  ['v-brand','v-model','v-year','v-engine','v-pkm','v-ckm'].forEach(id=>document.getElementById(id).value='');
+  ['v-brand','v-model','v-year','v-engine','v-pkm','v-ckm','v-vin'].forEach(id=>document.getElementById(id).value='');
   document.getElementById('add-v-form').classList.remove('hidden');
 }
 
@@ -829,6 +831,7 @@ function showEditVehicle(id){
   document.getElementById('v-engine').value=v.engine||'';
   document.getElementById('v-pkm').value=v.purchase_km||0;
   document.getElementById('v-ckm').value=v.current_km||0;
+  document.getElementById('v-vin').value=v.vin||'';
   document.getElementById('add-v-form').classList.remove('hidden');
 }
 
@@ -842,7 +845,10 @@ async function saveVehicleForm(){
   const model=document.getElementById('v-model').value.trim();
   const errEl=document.getElementById('v-err');
   if(!brand||!model){errEl.textContent='Marka ve model zorunlu.';errEl.classList.remove('hidden');return;}
-  const body={brand,model,year:document.getElementById('v-year').value||null,engine:document.getElementById('v-engine').value||null,purchase_km:parseInt(document.getElementById('v-pkm').value)||0,current_km:parseInt(document.getElementById('v-ckm').value)||0};
+  const vin=document.getElementById('v-vin').value.trim().toUpperCase();
+  if(vin&&!/^[A-HJ-NPR-Z0-9]{17}$/.test(vin)){errEl.textContent='Şasi no 17 karakter olmalı (I, O, Q harfleri kullanılmaz).';errEl.classList.remove('hidden');return;}
+  if(vin&&state.vehicles.some(v=>v.vin===vin&&v.id!==editingVehicleId)){errEl.textContent='Bu şasi no başka bir araçta kayıtlı.';errEl.classList.remove('hidden');return;}
+  const body={vin:vin||null,brand,model,year:document.getElementById('v-year').value||null,engine:document.getElementById('v-engine').value||null,purchase_km:parseInt(document.getElementById('v-pkm').value)||0,current_km:parseInt(document.getElementById('v-ckm').value)||0};
   try{
     if(editingVehicleId){
       await API.put('/vehicles/'+editingVehicleId,body);

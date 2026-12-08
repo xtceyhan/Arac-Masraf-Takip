@@ -159,14 +159,15 @@ window.api={
         brand:body.brand,model:body.model,
         year:body.year||null,engine:body.engine||null,
         purchase_km:body.purchase_km||0,current_km:body.current_km||0,
+        vin:body.vin||null,
         created_at:new Date().toISOString(),
       };
       const ref=await addDoc(collection(db,'vehicles'),data);
       return {id:ref.id,...data};
     },
     async update(id,body){
-      const {brand,model,year=null,engine=null,purchase_km=0,current_km=0}=body;
-      await updateDoc(doc(db,'vehicles',id),{brand,model,year,engine,purchase_km,current_km});
+      const {brand,model,year=null,engine=null,purchase_km=0,current_km=0,vin=null}=body;
+      await updateDoc(doc(db,'vehicles',id),{brand,model,year,engine,purchase_km,current_km,vin});
       return {id};
     },
     async delete(id){

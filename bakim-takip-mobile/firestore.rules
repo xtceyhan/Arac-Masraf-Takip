@@ -10,6 +10,13 @@ service cloud.firestore {
     // doğrulanmamış bir kullanıcı kilitlenmesin, sadece veri yazamasın. Güvenlik
     // Denetim Raporu Y-2: bu kontrol olmadan sınırsız, doğrulamasız hesap açılıp
     // sınırsız yazma yapılabiliyor (kota tükenmesi / DoS).
+    // Şasi no (VIN) isteğe bağlı: yoksa/null ise geçer, varsa tam 17 karakter, I/O/Q yok.
+    // OBD Studio bu alanla aracı bulup current_km'yi günceller.
+    function validVin(d) {
+      return !('vin' in d) || d.vin == null
+        || (d.vin is string && d.vin.matches('^[A-HJ-NPR-Z0-9]{17}$'));
+    }
+
     function isVerified() {
       return isSignedIn() && request.auth.token.email_verified == true;
     }
@@ -72,7 +79,8 @@ service cloud.firestore {
       allow create: if isVerified()
         && request.resource.data.ownerId == request.auth.uid
         && request.resource.data.keys().hasOnly(
-             ['ownerId','brand','model','year','engine','purchase_km','current_km','created_at'])
+             ['ownerId','brand','model','year','engine','purchase_km','current_km','vin','created_at'])
+        && validVin(request.resource.data)
         && request.resource.data.brand is string && request.resource.data.brand.size() <= 60
         && request.resource.data.model is string && request.resource.data.model.size() <= 60
         && request.resource.data.current_km is number
@@ -87,7 +95,8 @@ service cloud.firestore {
         && resource.data.ownerId == request.auth.uid
         && request.resource.data.ownerId == resource.data.ownerId
         && request.resource.data.keys().hasOnly(
-             ['ownerId','brand','model','year','engine','purchase_km','current_km','created_at'])
+             ['ownerId','brand','model','year','engine','purchase_km','current_km','vin','created_at'])
+        && validVin(request.resource.data)
         && request.resource.data.current_km is number
         && request.resource.data.current_km >= 0 && request.resource.data.current_km <= 5000000;
 
